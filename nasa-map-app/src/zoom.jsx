@@ -144,7 +144,6 @@ export default function GlobalAerosolMap() {
         marginBottom: '15px',
         border: '2px solid #0066cc'
       }}>
-        <h3 style={{ margin: '0 0 10px 0', color: '#0066cc' }}>🚀 NASA Time-Series Explorer</h3>
         <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
           <label style={{ fontWeight: 'bold' }}>
             Select Date:
