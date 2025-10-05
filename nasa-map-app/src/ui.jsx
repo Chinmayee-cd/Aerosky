@@ -54,14 +54,14 @@ export default function EarthdataLanding({ onSuccess }) {
                         fontSize: 48,
                         display: "block",
                         marginBottom: 8
-                    }}>👁️‍🗨️</span>
+                    }}></span>
                     <h2 style={{
                         fontWeight: 800,
                         fontSize: 28,
                         margin: 0,
                         color: "#2d3a4a",
                         letterSpacing: 1
-                    }}>Embiggen Your Eyes</h2>
+                    }}>AEROSKY</h2>
                     <div style={{
                         color: "#5a6b7b",
                         fontSize: 15,
@@ -88,7 +88,7 @@ export default function EarthdataLanding({ onSuccess }) {
                         cursor: "pointer",
                         boxShadow: "0 2px 8px rgba(79,140,255,0.10)"
                     }}>
-                        <span role="img" aria-label="user" style={{ marginRight: 8 }}>🆕</span>
+                        <span role="img" aria-label="user" style={{ marginRight: 8 }}></span>
                         Create Earthdata Account
                     </button>
                 </a>
@@ -100,7 +100,7 @@ export default function EarthdataLanding({ onSuccess }) {
                         fontWeight: 600,
                         fontSize: 15
                     }}>
-                        <span role="img" aria-label="user" style={{ marginRight: 6 }}>👤</span>
+                        <span role="img" aria-label="user" style={{ marginRight: 6 }}></span>
                         Username
                     </label>
                     <input
@@ -124,7 +124,7 @@ export default function EarthdataLanding({ onSuccess }) {
                         fontWeight: 600,
                         fontSize: 15
                     }}>
-                        <span role="img" aria-label="lock" style={{ marginRight: 6 }}>🔒</span>
+                        <span role="img" aria-label="lock" style={{ marginRight: 6 }}></span>
                         Password
                     </label>
                     <input
@@ -148,7 +148,7 @@ export default function EarthdataLanding({ onSuccess }) {
                         fontWeight: 600,
                         fontSize: 15
                     }}>
-                        <span role="img" aria-label="calendar" style={{ marginRight: 6 }}>📅</span>
+                        <span role="img" aria-label="calendar" style={{ marginRight: 6 }}></span>
                         Date
                     </label>
                     <input
@@ -195,7 +195,7 @@ export default function EarthdataLanding({ onSuccess }) {
                 textAlign: "center",
                 maxWidth: 400
             }}>
-                <span role="img" aria-label="info">ℹ️</span> 
+                <span role="img" aria-label="info">ℹ</span> 
                 Your credentials are used only to access NASA Earthdata and are never stored.
             </div>
         </div>
