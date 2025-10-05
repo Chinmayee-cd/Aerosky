@@ -5,6 +5,10 @@ import TileLayer from 'ol/layer/Tile';
 import ImageLayer from 'ol/layer/Image';
 import OSM from 'ol/source/OSM';
 import ImageStatic from 'ol/source/ImageStatic';
+import VectorLayer from 'ol/layer/Vector';
+import VectorSource from 'ol/source/Vector';
+import Draw from 'ol/interaction/Draw';
+import { Style, Stroke, Fill, Circle as CircleStyle } from 'ol/style';
 
 
 const imageExtent = [-180, -90, 180, 90]; // World extent in lon/lat (EPSG:4326)
@@ -18,6 +22,10 @@ export default function GlobalAerosolMap() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Annotation state
+  const [drawType, setDrawType] = useState('None');
+  const drawInteractionRef = useRef(null);
+  const vectorSourceRef = useRef(new VectorSource());
 
 
   // Function to get image URL based on selected date
@@ -33,28 +41,19 @@ export default function GlobalAerosolMap() {
     if (mapInstance.current) {
       const layers = mapInstance.current.getLayers();
       
-      // Remove existing aerosol layer
+      // Remove existing aerosol layer (assume it's at index 1)
       if (layers.getLength() > 1) {
         layers.removeAt(1);
       }
       
-      // Create new aerosol layer with updated data
-      // Simulate different aerosol conditions based on date
-      const dateObj = new Date(date);
-      const dayOfYear = Math.floor((dateObj - new Date(dateObj.getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24));
-      
-      // Create realistic seasonal variation
-      const seasonalFactor = Math.sin((dayOfYear / 365) * 2 * Math.PI) * 0.1 + 0.2;
-      const randomFactor = (Math.sin(dayOfYear * 0.1) + 1) * 0.1; // Pseudo-random based on date
-      const opacity = Math.min(Math.max(seasonalFactor + randomFactor, 0.1), 0.6);
-      
+      // Add new aerosol layer with full opacity (no visualization tricks)
       const newRasterLayer = new ImageLayer({
         source: new ImageStatic({
           url: getImageUrl(date),
           imageExtent: imageExtent,
           projection: 'EPSG:4326',
         }),
-        opacity: opacity,
+        opacity: 1,
       });
       
       // Add the new layer
@@ -62,15 +61,42 @@ export default function GlobalAerosolMap() {
     }
   };
 
+  // Setup map and annotation layer
   useEffect(() => {
     if (!mapInstance.current) {
       const rasterLayer = new ImageLayer({
         source: new ImageStatic({
-          url: getImageUrl(selectedDate),
+          url: 'global_aerosol.png',
           imageExtent: imageExtent,
           projection: 'EPSG:4326',
         }),
         opacity: 0.2,
+      });
+
+      // Annotation vector layer with subtle style
+      const vectorLayer = new VectorLayer({
+        source: vectorSourceRef.current,
+        style: feature => {
+          const type = feature.getGeometry().getType();
+          if (type === 'Point') {
+            return new Style({
+              image: new CircleStyle({
+                radius: 5,
+                fill: new Fill({ color: 'rgba(0, 153, 255, 0.5)' }),
+                stroke: new Stroke({ color: '#0099ff', width: 2 }),
+              }),
+            });
+          }
+          return new Style({
+            stroke: new Stroke({
+              color: '#0099ff',
+              width: 2,
+            }),
+            fill: new Fill({
+              color: 'rgba(0, 153, 255, 0.15)', // much lighter and more transparent
+            }),
+          });
+        },
       });
 
       mapInstance.current = new Map({
@@ -80,6 +106,7 @@ export default function GlobalAerosolMap() {
             source: new OSM(),
           }),
           rasterLayer,
+          vectorLayer,
         ],
         view: new View({
           projection: 'EPSG:4326',
@@ -104,7 +131,28 @@ export default function GlobalAerosolMap() {
         }
       });
     }
-  }, [selectedDate]);
+  }, []);
+
+  // Handle annotation tool changes
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!map) return;
+
+    // Remove previous draw interaction
+    if (drawInteractionRef.current) {
+      map.removeInteraction(drawInteractionRef.current);
+      drawInteractionRef.current = null;
+    }
+
+    if (drawType !== 'None') {
+      const draw = new Draw({
+        source: vectorSourceRef.current,
+        type: drawType,
+      });
+      map.addInteraction(draw);
+      drawInteractionRef.current = draw;
+    }
+  }, [drawType]);
 
   // Handle date selection change
   const handleDateChange = (newDate) => {
@@ -134,47 +182,109 @@ export default function GlobalAerosolMap() {
     }
   };
 
+  // Clear all annotations and remove draw interaction if active
+  const handleClearAnnotations = () => {
+    const map = mapInstance.current;
+    // Remove draw interaction if active
+    if (drawInteractionRef.current) {
+      map.removeInteraction(drawInteractionRef.current);
+      drawInteractionRef.current = null;
+    }
+    vectorSourceRef.current.clear();
+    // Restore draw interaction if drawType is not 'None'
+    if (drawType !== 'None') {
+      const draw = new Draw({
+        source: vectorSourceRef.current,
+        type: drawType,
+      });
+      map.addInteraction(draw);
+      drawInteractionRef.current = draw;
+    }
+  };
+
+  // Zoom in/out handlers
+  const handleZoomIn = () => {
+    const map = mapInstance.current;
+    if (map) {
+      const view = map.getView();
+      view.setZoom(view.getZoom() + 1);
+    }
+  };
+  const handleZoomOut = () => {
+    const map = mapInstance.current;
+    if (map) {
+      const view = map.getView();
+      view.setZoom(view.getZoom() - 1);
+    }
+  };
+
+  // Floating panel styles
+  const panelStyle = {
+    position: 'fixed',
+    top: 30,
+    left: 20,
+    zIndex: 1000,
+    background: 'rgba(255,255,255,0.97)',
+    borderRadius: 10,
+    boxShadow: '0 2px 12px rgba(0,0,0,0.10)',
+    padding: 18,
+    minWidth: 220,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 18,
+    border: '1px solid #b3d1f7'
+  };
+
+  const iconButtonStyle = {
+    background: '#e8f4fd',
+    border: '1px solid #b3d1f7',
+    borderRadius: 6,
+    padding: '7px 12px',
+    margin: '2px 0',
+    cursor: 'pointer',
+    fontWeight: 'bold',
+    fontSize: 15,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 7
+  };
+
   return (
     <div>
-      {/* Time Series Controls */}
-      <div style={{ 
-        backgroundColor: '#e8f4fd', 
-        padding: '15px', 
-        borderRadius: '8px',
-        marginBottom: '15px',
-        border: '2px solid #0066cc'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
-          <label style={{ fontWeight: 'bold' }}>
-            Select Date:
+      {/* Floating Left Panel */}
+      <div style={panelStyle}>
+        {/* Date Picker */}
+        <div>
+          <label style={{ fontWeight: 'bold', fontSize: 14 }}>
+            <span role="img" aria-label="calendar"></span> Date:
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => handleDateChange(e.target.value)}
               min="2020-01-01"
               max={new Date().toISOString().split('T')[0]}
-              style={{ 
-                marginLeft: '8px', 
-                padding: '5px 10px', 
-                borderRadius: '4px',
+              style={{
+                marginLeft: 8,
+                padding: '4px 8px',
+                borderRadius: 4,
                 border: '1px solid #ccc',
-                fontSize: '14px'
+                fontSize: 14
               }}
             />
           </label>
-          
-          <div style={{ display: 'flex', gap: '5px' }}>
-            <button 
+          <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+            <button
+              style={iconButtonStyle}
+              title="Previous Day"
               onClick={() => {
                 const currentDate = new Date(selectedDate);
                 currentDate.setDate(currentDate.getDate() - 1);
                 handleDateChange(currentDate.toISOString().split('T')[0]);
               }}
-              style={{ padding: '5px 10px', borderRadius: '4px', border: '1px solid #ccc', backgroundColor: '#f8f9fa' }}
-            >
-              ← Previous Day
-            </button>
-            <button 
+            >←</button>
+            <button
+              style={iconButtonStyle}
+              title="Next Day"
               onClick={() => {
                 const currentDate = new Date(selectedDate);
                 currentDate.setDate(currentDate.getDate() + 1);
@@ -184,69 +294,89 @@ export default function GlobalAerosolMap() {
                   handleDateChange(tomorrow);
                 }
               }}
-              style={{ padding: '5px 10px', borderRadius: '4px', border: '1px solid #ccc', backgroundColor: '#f8f9fa' }}
-            >
-              Next Day →
-            </button>
-          </div>
-          
-          {isLoading && (
-            <div style={{ color: '#0066cc', fontWeight: 'bold' }}>
-              🔄 Loading aerosol data...
-            </div>
-          )}
-          
-          <div style={{ 
-            backgroundColor: '#fff', 
-            padding: '5px 10px', 
-            borderRadius: '4px',
-            border: '1px solid #ccc',
-            fontSize: '12px'
-          }}>
-            <strong>Current:</strong> {selectedDate} Aerosol Data
+            >→</button>
+            {isLoading && (
+              <span style={{ color: '#0066cc', fontWeight: 'bold', marginLeft: 8 }}>
+              </span>
+            )}
           </div>
         </div>
-      </div>
-
-      {/* Navigation Controls */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <form onSubmit={handleZoom} style={{ display: 'flex', alignItems: 'center' }}>
+        <div>
+          <label style={{ fontWeight: 'bold', fontSize: 14 }}>
+            <span role="img" aria-label="draw"></span> Annotation:
+            <select
+              value={drawType}
+              onChange={e => setDrawType(e.target.value)}
+              style={{ marginLeft: 8, padding: '4px 8px', borderRadius: 4 }}
+            >
+              <option value="None">None</option>
+              <option value="Point">Point</option>
+              <option value="LineString">Line</option>
+              <option value="Polygon">Polygon</option>
+            </select>
+          </label>
+          <button
+            style={{ ...iconButtonStyle, marginLeft: 0, marginTop: 8, background: 'beige', border: '1px solid #ffb3b3' }}
+            onClick={handleClearAnnotations}
+            title="Clear all annotations"
+          >
+            Clear
+          </button>
+        </div>
+        <form onSubmit={handleZoom} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
           <label>
-            Latitude:
+            <span role="img" aria-label="lat"></span> Lat:
             <input
               type="number"
               step="0.01"
               value={lat}
               onChange={(e) => setLat(e.target.value)}
-              style={{ marginLeft: 5, marginRight: 15, width: 80 }}
+              style={{ marginLeft: 5, width: 80, borderRadius: 4, border: '1px solid #ccc', padding: '2px 6px' }}
             />
           </label>
           <label>
-            Longitude:
+            <span role="img" aria-label="lon"></span> Lon:
             <input
               type="number"
               step="0.01"
               value={lon}
               onChange={(e) => setLon(e.target.value)}
-              style={{ marginLeft: 5, width: 80 }}
+              style={{ marginLeft: 5, width: 80, borderRadius: 4, border: '1px solid #ccc', padding: '2px 6px' }}
             />
           </label>
-          <button type="submit" style={{ marginLeft: 10 }}>Zoom</button>
         </form>
-        
-        <div style={{ 
-          backgroundColor: '#f0f0f0', 
-          padding: '8px 12px', 
+        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+          <button
+            style={{ ...iconButtonStyle, background: '#e8f4fd' }}
+            onClick={handleZoomIn}
+            title="Zoom In"
+            type="button"
+          >＋</button>
+          <button
+            style={{ ...iconButtonStyle, background: '#e8f4fd' }}
+            onClick={handleZoomOut}
+            title="Zoom Out"
+            type="button"
+          >－</button>
+        </div>
+
+        {/* Mouse Position */}
+        <div style={{
+          backgroundColor: '#f0f0f0',
+          padding: '6px 10px',
           borderRadius: '4px',
           border: '1px solid #ccc',
           fontFamily: 'monospace',
-          fontSize: '14px'
+          fontSize: '13px',
+          marginTop: 8
         }}>
-          <strong>Mouse Position:</strong> Lat: {mouseCoords.lat}°, Lon: {mouseCoords.lon}°
+          <strong>Mouse:</strong> <br />
+          Lat: {mouseCoords.lat}°, Lon: {mouseCoords.lon}°
         </div>
       </div>
-      
-      <div ref={mapRef} style={{ width: '100%', height: 600 }} />
+
+      {/* Map */}
+      <div ref={mapRef} style={{ width: '100vw', height: '100vh' }} />
     </div>
   );
 }
